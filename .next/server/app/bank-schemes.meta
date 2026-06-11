@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/bank-schemes/layout,_N_T_/bank-schemes/page,_N_T_/bank-schemes"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/bank-schemes/__PAGE__",
+    "/bank-schemes",
+    "/_index",
+    "/_head"
+  ]
+}

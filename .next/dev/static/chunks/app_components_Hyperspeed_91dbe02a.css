@@ -1,0 +1,17 @@
+/* [project]/app/components/Hyperspeed.css [app-client] (css) */
+#lights {
+  z-index: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+
+#lights canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/*# sourceMappingURL=app_components_Hyperspeed_91dbe02a.css.map*/

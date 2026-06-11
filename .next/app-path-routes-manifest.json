@@ -1,0 +1,18 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/bank-schemes/route": "/api/bank-schemes",
+  "/api/chat/route": "/api/chat",
+  "/api/gmail/auth/route": "/api/gmail/auth",
+  "/api/gmail/callback/route": "/api/gmail/callback",
+  "/api/gmail/logout/route": "/api/gmail/logout",
+  "/api/gmail/process-pdf/route": "/api/gmail/process-pdf",
+  "/api/gmail/read/route": "/api/gmail/read",
+  "/api/gmail/status/route": "/api/gmail/status",
+  "/api/process-statement/route": "/api/process-statement",
+  "/bank-schemes/page": "/bank-schemes",
+  "/dashboard/page": "/dashboard",
+  "/favicon.ico/route": "/favicon.ico",
+  "/login/page": "/login",
+  "/page": "/"
+}

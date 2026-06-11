@@ -240,3 +240,40 @@ export async function getAttachment(
 
   return response.data.data || '';
 }
+
+export async function getValidAccessToken(cookieStore: any): Promise<string | null> {
+  const accessToken = cookieStore.get('gmail_access_token')?.value;
+  if (accessToken) return accessToken;
+
+  const refreshToken = cookieStore.get('gmail_refresh_token')?.value;
+  if (!refreshToken) return null;
+
+  try {
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.CLIENT_ID,
+      process.env.CLIENT_SECRET,
+      getRedirectUri()
+    );
+
+    oauth2Client.setCredentials({
+      refresh_token: refreshToken,
+    });
+
+    const { credentials } = await oauth2Client.refreshAccessToken();
+    const newAccessToken = credentials.access_token;
+
+    if (newAccessToken) {
+      cookieStore.set('gmail_access_token', newAccessToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 3600
+      });
+      return newAccessToken;
+    }
+  } catch (error) {
+    console.error('Failed to refresh Gmail access token:', error);
+  }
+
+  return null;
+}

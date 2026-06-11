@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/AuthContext";
+import { useFinancial } from "@/lib/FinancialContext";
 import { useRouter } from "next/navigation";
 import Navbar from "../components/Navbar";
 
@@ -36,6 +37,7 @@ export default function BankSchemesPage() {
   const [emailInfo, setEmailInfo] = useState<{ subject: string; from: string; date: string } | null>(null);
   
   const { user, logout } = useAuth();
+  const { gmailAuthenticated } = useFinancial();
   const router = useRouter();
 
   useEffect(() => {
@@ -63,31 +65,42 @@ export default function BankSchemesPage() {
     setMlxResponse(null);
 
     try {
-      // Get access token from localStorage
-      const accessToken = localStorage.getItem('gmailAccessToken');
-      
       let emailContent = '';
       let emailFound = false;
       
-      if (!accessToken) {
-        setMlxError("Please connect your Gmail account first (click 'Authenticate Gmail' in the navbar)");
+      if (!gmailAuthenticated) {
+        setMlxError("Please connect your Gmail account first (click 'Connect Gmail' in the navbar)");
         setMlxLoading(false);
         return;
       }
 
       try {
-        // Fetch latest email from rehaanrafael.john@gmail.com
-        const gmailResponse = await fetch('/api/gmail/read', {
+        // Fetch latest email containing statement or banking keywords
+        console.log('Searching for bank statements/transactions in Gmail...');
+        let gmailResponse = await fetch('/api/gmail/read', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            accessToken,
-            query: 'from:rehaanrafael.john@gmail.com',
+            query: 'subject:(statement OR transaction OR bank OR balance OR UPI OR debit OR credit) OR statement OR transaction',
             maxResults: 1
           }),
         });
 
-        const gmailData = await gmailResponse.json();
+        let gmailData = await gmailResponse.json();
+
+        // Fallback: If no financial emails found, fetch the latest email in the inbox generally
+        if (!gmailData.success || !gmailData.data || gmailData.data.length === 0) {
+          console.log('No specific statement emails found, falling back to latest inbox emails...');
+          gmailResponse = await fetch('/api/gmail/read', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              query: '', // General search
+              maxResults: 1
+            }),
+          });
+          gmailData = await gmailResponse.json();
+        }
         
         if (gmailData.success && gmailData.data && gmailData.data.length > 0) {
           const emailMessage = gmailData.data[0];
@@ -132,17 +145,17 @@ export default function BankSchemesPage() {
             throw new Error('Email content is empty or too short');
           }
         } else {
-          throw new Error('No email found from rehaanrafael.john@gmail.com');
+          throw new Error('No email found in your inbox');
         }
       } catch (gmailError: any) {
         console.error('Gmail fetch error:', gmailError);
-        setMlxError(`Failed to fetch email: ${gmailError.message}. Make sure you have connected Gmail and there's an email from rehaanrafael.john@gmail.com`);
+        setMlxError(`Failed to fetch email: ${gmailError.message}. Make sure you have connected Gmail and there is at least one email in your inbox.`);
         setMlxLoading(false);
         return;
       }
 
       if (!emailFound || !emailContent) {
-        setMlxError('No email content found. Please ensure you have an email from rehaanrafael.john@gmail.com with bank statement data.');
+        setMlxError('No email content found. Please ensure you have an email containing bank statement data in your inbox.');
         setMlxLoading(false);
         return;
       }
@@ -157,7 +170,7 @@ export default function BankSchemesPage() {
         userPromptLength: userPrompt.length
       });
 
-      const response = await fetch('http://127.0.0.1:8080/v1/chat/completions', {
+      const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -272,7 +285,7 @@ export default function BankSchemesPage() {
 
                 <div className="mb-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
                   <p className="text-xs text-blue-300">
-                    💡 This will scan your latest email from <span className="font-mono">rehaanrafael.john@gmail.com</span> for bank statement data
+                    💡 This will scan your inbox for the latest bank statement or transaction email
                   </p>
                 </div>
 

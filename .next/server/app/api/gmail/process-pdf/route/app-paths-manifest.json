@@ -1,0 +1,3 @@
+{
+  "/api/gmail/process-pdf/route": "app/api/gmail/process-pdf/route.js"
+}

@@ -1,7 +1,13 @@
 {
-  "name": "financial-ai-frontend",
+  "name": "finsight",
   "version": "0.1.0",
   "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
     "firebase": "^12.10.0",

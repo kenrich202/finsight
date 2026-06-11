@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { getBankSchemeRecommendationsFallback } from './fallback-recommender';
 
 // Initialize Gemini AI
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
@@ -33,6 +34,37 @@ export interface BankSchemeResponse {
   recommendations: BankSchemeRecommendation[];
   summary: string;
   additionalAdvice?: string;
+}
+
+/**
+ * Shared utility for retrying API calls with exponential backoff
+ */
+export async function withRetry<T>(
+  fn: () => Promise<T>,
+  retries = 3,
+  initialDelay = 1000
+): Promise<T> {
+  let delay = initialDelay;
+  for (let i = 0; i < retries; i++) {
+    try {
+      return await fn();
+    } catch (error: any) {
+      const isStatus503 = error?.status === 503 || error?.message?.includes('503') || error?.message?.includes('Service Unavailable');
+      const isStatus429 = error?.status === 429 || error?.message?.includes('429') || error?.message?.includes('Too Many Requests') || error?.message?.includes('quota');
+      const isOverloaded = error?.message?.includes('overloaded') || error?.message?.includes('demand') || error?.message?.includes('busy');
+      
+      const shouldRetry = isStatus503 || isStatus429 || isOverloaded;
+      
+      if (shouldRetry && i < retries - 1) {
+        console.warn(`[Gemini API] Failed (503/429/overloaded). Retrying in ${delay}ms... (Attempt ${i + 1}/${retries})`);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        delay *= 2;
+      } else {
+        throw error;
+      }
+    }
+  }
+  throw new Error('All retries failed');
 }
 
 /**
@@ -114,9 +146,12 @@ Format your response as JSON with this structure:
 }
 `;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text();
+    // Wrapped in retry block
+    const text = await withRetry(async () => {
+      const result = await model.generateContent(prompt);
+      const response = await result.response;
+      return response.text();
+    });
 
     // Extract JSON from the response
     // Gemini sometimes wraps JSON in markdown code blocks
@@ -135,8 +170,13 @@ Format your response as JSON with this structure:
     const parsedResponse: BankSchemeResponse = JSON.parse(jsonText);
     return parsedResponse;
   } catch (error) {
-    console.error('Error calling Gemini API:', error);
-    throw new Error('Failed to get bank scheme recommendations');
+    console.error('Error calling Gemini API, falling back to local recommendation generator:', error);
+    try {
+      return getBankSchemeRecommendationsFallback(financialProfile);
+    } catch (fallbackErr) {
+      console.error('Fallback recommendation generator failed:', fallbackErr);
+      throw new Error('Failed to get bank scheme recommendations');
+    }
   }
 }
 
@@ -162,11 +202,14 @@ export async function getChatbotResponse(
       ? `${context}\nUser: ${message}\nAssistant:`
       : `User: ${message}\nAssistant:`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    return response.text();
+    // Wrapped in retry block
+    return await withRetry(async () => {
+      const result = await model.generateContent(prompt);
+      const response = await result.response;
+      return response.text();
+    });
   } catch (error) {
-    console.error('Error calling Gemini API for chat:', error);
-    throw new Error('Failed to get chatbot response');
+    console.error('Error calling Gemini API for chat, returning friendly default assistant message:', error);
+    return "I'm sorry, my AI processing engine is currently overloaded or experiencing high demand. However, I can still assist you! You can connect your Gmail account, upload a PDF bank statement, or view your current scheme recommendations. Let me know how you'd like to proceed.";
   }
 }

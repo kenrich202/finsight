@@ -2,34 +2,29 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/AuthContext";
+import { useFinancial } from "@/lib/FinancialContext";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 export default function Navbar() {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [accessToken, setAccessToken] = useState("");
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   
   const { user, logout } = useAuth();
+  const { gmailAuthenticated, setGmailAuthenticated, checkGmailStatus } = useFinancial();
   const router = useRouter();
 
   useEffect(() => {
+    // Check url search parameters (fallback for legacy flows)
     const params = new URLSearchParams(window.location.search);
     const token = params.get('access_token');
     if (token) {
-      setAccessToken(token);
-      setIsAuthenticated(true);
       localStorage.setItem('gmailAccessToken', token);
+      setGmailAuthenticated(true);
       window.history.replaceState({}, '', window.location.pathname);
-    } else {
-      // Check if token exists in localStorage
-      const storedToken = localStorage.getItem('gmailAccessToken');
-      if (storedToken) {
-        setAccessToken(storedToken);
-        setIsAuthenticated(true);
-      }
     }
+    checkGmailStatus();
   }, []);
 
   useEffect(() => {
@@ -45,9 +40,10 @@ export default function Navbar() {
   const handleLogout = async () => {
     try {
       await logout();
-      setAccessToken("");
-      setIsAuthenticated(false);
+      setGmailAuthenticated(false);
       localStorage.removeItem('gmailAccessToken');
+      // Wipe cookie as well
+      await fetch('/api/gmail/logout', { method: 'POST' });
       router.push('/');
     } catch (error) {
       console.error('Logout error:', error);
@@ -120,14 +116,14 @@ export default function Navbar() {
               </Link>
             ) : (
               <>
-                {isAuthenticated && (
+                {gmailAuthenticated && (
                   <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
                     <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
                     <span className="text-xs font-medium text-emerald-400">Gmail Connected</span>
                   </div>
                 )}
 
-                {!isAuthenticated && (
+                {!gmailAuthenticated && (
                   <button
                     onClick={authenticateGmail}
                     className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 transition-colors"
@@ -170,13 +166,14 @@ export default function Navbar() {
                         </div>
                       </div>
                       
-                      {isAuthenticated && (
+                      {gmailAuthenticated && (
                         <div className="p-2">
                           <button
-                            onClick={() => {
+                            onClick={async () => {
                               setShowProfileMenu(false);
-                              setAccessToken("");
-                              setIsAuthenticated(false);
+                              setGmailAuthenticated(false);
+                              localStorage.removeItem('gmailAccessToken');
+                              await fetch('/api/gmail/logout', { method: 'POST' });
                             }}
                             className="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg hover:bg-gray-700/50 text-left text-sm text-gray-300 hover:text-white transition-colors"
                           >
@@ -205,11 +202,83 @@ export default function Navbar() {
                     </div>
                   )}
                 </div>
+
+                {/* Mobile Menu Button */}
+                <button
+                  onClick={() => setShowMobileMenu(!showMobileMenu)}
+                  className="flex sm:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+                  aria-label="Toggle Menu"
+                >
+                  {showMobileMenu ? (
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  ) : (
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                  )}
+                </button>
               </>
             )}
           </div>
         </div>
       </div>
+
+      {/* Mobile Menu Drawer */}
+      {showMobileMenu && user && (
+        <div className="sm:hidden px-4 pt-2 pb-4 border-t border-gray-800 bg-gray-900/95 backdrop-blur-md space-y-3">
+          <Link
+            href="/dashboard"
+            onClick={() => setShowMobileMenu(false)}
+            className="block px-3 py-2 rounded-lg text-base font-medium text-gray-300 hover:text-white hover:bg-gray-800 transition-all"
+          >
+            Dashboard
+          </Link>
+          <Link
+            href="/bank-schemes"
+            onClick={() => setShowMobileMenu(false)}
+            className="block px-3 py-2 rounded-lg text-base font-medium text-gray-300 hover:text-white hover:bg-gray-800 transition-all"
+          >
+            Bank Schemes
+          </Link>
+          
+          <div className="pt-2 border-t border-gray-800">
+            {gmailAuthenticated ? (
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm">
+                <span className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  Gmail Connected
+                </span>
+                <button
+                  onClick={async () => {
+                    setShowMobileMenu(false);
+                    setGmailAuthenticated(false);
+                    localStorage.removeItem('gmailAccessToken');
+                    await fetch('/api/gmail/logout', { method: 'POST' });
+                  }}
+                  className="text-xs text-red-400 hover:text-red-300 font-semibold"
+                >
+                  Disconnect
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => {
+                  setShowMobileMenu(false);
+                  authenticateGmail();
+                }}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 transition-all"
+              >
+                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/>
+                </svg>
+                Connect Gmail
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </nav>
   );
 }

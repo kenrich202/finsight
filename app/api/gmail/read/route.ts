@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMessage, searchMessages } from '@/lib/gmail';
+import { cookies } from 'next/headers';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { accessToken, messageId, query, maxResults } = body;
+    const { messageId, query, maxResults } = body;
+    let { accessToken } = body;
+
+    // Retrieve or refresh token
+    const cookieStore = await cookies();
+    if (!accessToken) {
+      const { getValidAccessToken } = await import('@/lib/gmail');
+      accessToken = await getValidAccessToken(cookieStore) || undefined;
+    }
 
     if (!accessToken) {
       return NextResponse.json(

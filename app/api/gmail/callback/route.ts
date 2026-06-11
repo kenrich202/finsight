@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { google } from 'googleapis';
+import { cookies } from 'next/headers';
 
 const getRedirectUri = () => {
   return `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/gmail/callback`;
@@ -25,13 +26,26 @@ export async function GET(request: NextRequest) {
   try {
     const { tokens } = await oauth2Client.getToken(code);
     
-    // Store tokens securely (in production, use encrypted cookies or database)
-    const redirectUrl = new URL('/', request.url);
-    redirectUrl.searchParams.set('access_token', tokens.access_token || '');
+    const cookieStore = await cookies();
+    if (tokens.access_token) {
+      cookieStore.set('gmail_access_token', tokens.access_token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 3600 // 1 hour
+      });
+    }
     if (tokens.refresh_token) {
-      redirectUrl.searchParams.set('refresh_token', tokens.refresh_token);
+      cookieStore.set('gmail_refresh_token', tokens.refresh_token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 30 * 24 * 3600 // 30 days
+      });
     }
     
+    // Redirect back to home page without exposing the token in search parameters
+    const redirectUrl = new URL('/', request.url);
     return NextResponse.redirect(redirectUrl);
   } catch (error: any) {
     console.error('Error getting tokens:', error);

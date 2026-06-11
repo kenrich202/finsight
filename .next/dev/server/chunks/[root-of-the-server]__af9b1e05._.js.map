@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 46, "column": 0}, "map": {"version":3,"sources":["file:///C:/Users/KRIFEN%20KENRICH/Documents/lulaby/app/api/gmail/status/route.ts"],"sourcesContent":["import { NextRequest, NextResponse } from 'next/server';\nimport { cookies } from 'next/headers';\n\nexport async function GET(request: NextRequest) {\n  try {\n    const cookieStore = await cookies();\n    const token = cookieStore.get('gmail_access_token')?.value;\n    const refreshToken = cookieStore.get('gmail_refresh_token')?.value;\n    return NextResponse.json({ authenticated: !!(token || refreshToken) });\n  } catch (error) {\n    return NextResponse.json({ authenticated: false });\n  }\n}\n"],"names":[],"mappings":";;;;AAAA;AACA;;;AAEO,eAAe,IAAI,OAAoB;IAC5C,IAAI;QACF,MAAM,cAAc,MAAM,IAAA,4IAAO;QACjC,MAAM,QAAQ,YAAY,GAAG,CAAC,uBAAuB;QACrD,MAAM,eAAe,YAAY,GAAG,CAAC,wBAAwB;QAC7D,OAAO,gJAAY,CAAC,IAAI,CAAC;YAAE,eAAe,CAAC,CAAC,CAAC,SAAS,YAAY;QAAE;IACtE,EAAE,OAAO,OAAO;QACd,OAAO,gJAAY,CAAC,IAAI,CAAC;YAAE,eAAe;QAAM;IAClD;AACF"}}]
+}
