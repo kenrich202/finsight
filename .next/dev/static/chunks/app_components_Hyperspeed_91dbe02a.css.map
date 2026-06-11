@@ -1,6 +1,0 @@
-{
-  "version": 3,
-  "sources": [],
-  "sections": [
-    {"offset": {"line": 1, "column": 0}, "map": {"version":3,"sources":["file:///C:/Users/KRIFEN%20KENRICH/Documents/lulaby/app/components/Hyperspeed.css"],"sourcesContent":["#lights {\r\n  position: fixed;\r\n  top: 0;\r\n  left: 0;\r\n  width: 100%;\r\n  height: 100%;\r\n  z-index: 0;\r\n  pointer-events: none;\r\n}\r\n\r\n#lights canvas {\r\n  width: 100% !important;\r\n  height: 100% !important;\r\n}\r\n"],"names":[],"mappings":"AAAA;;;;;;;;;;AAUA"}}]
-}
